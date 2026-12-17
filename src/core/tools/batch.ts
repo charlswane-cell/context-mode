@@ -119,10 +119,18 @@ function chunkKey(sourceId: number, ord: number): string {
 function shown(chunks: Chunk[], heads: string[]): string[] {
   let k = 0;
   return chunks.map((c) => {
-    if (k < heads.length && c.text.startsWith(heads[k])) {
-      const body = c.text.slice(heads[k].length);
-      k += 1;
-      return body;
+    if (k < heads.length) {
+      const head = heads[k];
+      if (c.text.startsWith(head)) {
+        k += 1;
+        return c.text.slice(head.length);
+      }
+      // A block with no output (or one whose output starts with a blank line) chunks to the marker
+      // line without its trailing newline: it is that command's marker-only body, not a mismatch.
+      if (c.text + LINE_SEP === head) {
+        k += 1;
+        return "";
+      }
     }
     return c.text;
   });
