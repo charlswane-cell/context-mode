@@ -1936,6 +1936,33 @@ describe("PRD-v2 section 8: stage 1 (concurrent)", { concurrency: CONC }, () => 
         } finally { rmSync(root, { recursive: true, force: true }); }
       });
 
+      // D-M2-T11-1 (Q19): a command with no stdout chunks to its "$ <command>" marker line without the
+      // trailing newline, so the head match must still drop that marker and keep matching the later
+      // blocks. A stuck head echoed every later command's marker into the reply.
+      test("[W1-core] ctx_batch with a no-output command strips its own and every later marker (D-M2-T11-1)", async () => {
+        const root = realpathSync(mkdtempSync(join(tmpdir(), "cm-quiet-")));
+        try {
+          const out = await ctxBatch.handler({ commands: ["true", "echo omega"], queries: ["omega"] }, ctxFor(root));
+          assert.equal(out.isError, false);
+          assert.ok(out.text.startsWith("## omega\nomega"), out.text);
+          assert.equal(out.text.includes("$ echo omega"), false, out.text);
+          assert.equal(out.text.includes("$ true"), false, out.text);
+        } finally { rmSync(root, { recursive: true, force: true }); }
+      });
+
+      // D-M2-T11-1: output that starts with a blank line splits the marker line into its own chunk
+      // (a "text" chunk never spans a blank line); the marker is dropped and the body is shown plain.
+      test("[W1-core] ctx_batch with output starting on a blank line shows the body without its marker (D-M2-T11-1)", async () => {
+        const root = realpathSync(mkdtempSync(join(tmpdir(), "cm-blank-")));
+        try {
+          const out = await ctxBatch.handler({ commands: ["printf '\\npsi'", "echo tau"], queries: ["psi", "tau"] }, ctxFor(root));
+          assert.equal(out.isError, false);
+          assert.ok(out.text.includes("\npsi"), out.text);
+          assert.equal(out.text.includes("$ printf"), false, out.text);
+          assert.equal(out.text.includes("$ echo tau"), false, out.text);
+        } finally { rmSync(root, { recursive: true, force: true }); }
+      });
+
       // #788(a)(b): non-shell runtimes run in the project root; the sandbox temp dir is removed after the run.
       test("[W1-core] #788: python/javascript run in the project root and leave no temp dir behind", async () => {
         const root = realpathSync(mkdtempSync(join(tmpdir(), "cm-788-")));
